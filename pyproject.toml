@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.27,<2"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -24,6 +24,12 @@ blastradius = "blastradius.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/blastradius"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src", "/tests", "/examples", "/scripts", "/docs", "/README.md", "/pyproject.toml",
+  "/requirements-dev.lock", "/requirements-build.in", "/requirements-build.lock",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

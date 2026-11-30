@@ -1,0 +1,4 @@
+# Build frontend/backend, installer and their transitive dependencies are hashed in the lock.
+build==1.6.1
+hatchling==1.33.0
+pip==26.1.1
