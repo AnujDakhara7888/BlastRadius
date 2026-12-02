@@ -28,6 +28,7 @@ packages = ["src/blastradius"]
 [tool.hatch.build.targets.sdist]
 include = [
   "/src", "/tests", "/examples", "/scripts", "/docs", "/README.md", "/pyproject.toml",
+  "/.gitattributes",
   "/requirements-dev.lock", "/requirements-build.in", "/requirements-build.lock",
 ]
 
