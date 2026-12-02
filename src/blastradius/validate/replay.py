@@ -123,18 +123,62 @@ def _load_cases(path: Path, base: RevisionIdentity) -> list[ReplayCase]:
 
 
 def _archive(repo: Path, revision: str) -> bytes:
+    # git archive applies checkout encodings, EOL conversion, export-ignore and
+    # export-subst. Execution must instead see the bytes used by static analysis
+    # and mutation hashes, including tracked files excluded from release exports.
     result = subprocess.run(
-        ["git", "-C", str(repo), "archive", "--format=tar", revision],
+        ["git", "-C", str(repo), "ls-tree", "-rlz", revision],
         check=False,
         capture_output=True,
         timeout=60,
     )
     if result.returncode:
         detail = result.stderr.decode(errors="replace").strip()
-        raise BlastRadiusError(f"git archive failed for {revision}: {detail}")
-    if len(result.stdout) > MAX_ARCHIVE_BYTES:
+        raise BlastRadiusError(f"git snapshot listing failed for {revision}: {detail}")
+    rows = result.stdout.rstrip(b"\0").split(b"\0") if result.stdout else []
+    if len(rows) > MAX_ARCHIVE_ENTRIES:
+        raise BlastRadiusError(f"revision archive exceeds the {MAX_ARCHIVE_ENTRIES}-entry limit")
+    entries: list[tuple[str, bytes, int, int]] = []
+    total_size = 0
+    for row in rows:
+        metadata, raw_path = row.split(b"\t", 1)
+        mode, kind, oid, raw_size = metadata.split()
+        path = raw_path.decode("utf-8", errors="surrogateescape")
+        if kind != b"blob" or mode not in {b"100644", b"100755"}:
+            raise BlastRadiusError(f"unsupported non-regular entry in revision archive: {path!r}")
+        size = int(raw_size)
+        total_size += size
+        if total_size > MAX_ARCHIVE_BYTES:
+            raise BlastRadiusError(f"revision archive exceeds {MAX_ARCHIVE_BYTES} bytes")
+        entries.append((path, oid, size, int(mode, 8) & 0o777))
+    blobs = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "--batch"],
+        input=b"".join(oid + b"\n" for _, oid, _, _ in entries),
+        check=False,
+        capture_output=True,
+        timeout=60,
+    )
+    if blobs.returncode:
+        detail = blobs.stderr.decode(errors="replace").strip()
+        raise BlastRadiusError(f"git snapshot blobs failed for {revision}: {detail}")
+    source = io.BytesIO(blobs.stdout)
+    output = io.BytesIO()
+    with tarfile.open(fileobj=output, mode="w:") as archive:
+        for path, oid, size, permissions in entries:
+            expected = oid + b" blob " + str(size).encode() + b"\n"
+            if source.readline() != expected:
+                raise BlastRadiusError(f"invalid Git blob header for {path!r}")
+            payload = source.read(size)
+            if len(payload) != size or source.read(1) != b"\n":
+                raise BlastRadiusError(f"incomplete Git blob for {path!r}")
+            member = tarfile.TarInfo(path)
+            member.size = size
+            member.mode = permissions
+            archive.addfile(member, io.BytesIO(payload))
+    payload = output.getvalue()
+    if len(payload) > MAX_ARCHIVE_BYTES:
         raise BlastRadiusError(f"revision archive exceeds {MAX_ARCHIVE_BYTES} bytes")
-    return result.stdout
+    return payload
 
 
 def _extract_archive(payload: bytes, destination: Path) -> None:

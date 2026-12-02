@@ -123,6 +123,34 @@ def test_failing_clean_head_is_not_a_mutant_kill(
     assert report.summary.comparison.excluded == 1
 
 
+@pytest.mark.parametrize("attributes", ["text eol=crlf", "-text"])
+def test_mutation_executes_exact_git_source_with_crlf_policies(
+    repo_factory: Callable[[dict[str, str]], Path], attributes: str
+) -> None:
+    repo = repo_factory(
+        {
+            ".gitattributes": f"logic.py {attributes}\n",
+            "logic.py": "def calculate(value):\n    return value + 1\n",
+            "tests/test_logic.py": (
+                "from logic import calculate\ndef test_exact():\n    assert calculate(1) == 3\n"
+            ),
+        }
+    )
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "config", "core.autocrlf", "true")
+    (repo / "logic.py").write_bytes(b"def calculate(value):\r\n    return value + 2\r\n")
+    git(repo, "add", "logic.py")
+    git(repo, "commit", "-q", "-m", "change calculation with CRLF checkout")
+    generation = generate_mutants(repo, base, "HEAD", max_mutants=1)
+
+    report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=5)
+
+    assert len(report.results) == 1
+    assert all(b.status == SuiteStatus.PASSED for b in report.baselines.values())
+    assert report.results[0].selected.outcome == MutationOutcome.KILLED
+    assert report.results[0].full.outcome == MutationOutcome.KILLED
+
+
 def test_empty_selection_does_not_accidentally_run_full_suite(
     repo_factory: Callable[[dict[str, str]], Path],
 ) -> None:
