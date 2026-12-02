@@ -81,8 +81,11 @@ and pilot checkouts do not belong in commits. As of this implementation, the rem
 - Review and deliver the draft mutation/benchmark/artifact stack with observed green required
   checks at every merged head. A child branch's green CI does not merge its ancestors.
 - Run this exact-checkpoint standalone procedure across CPython 3.11-3.14 and the release OS
-  matrix. A local macOS result is not Linux or Windows evidence. CI now runs this procedure on
-  Ubuntu across all four versions and retains logs/artifacts for 14 days, including failures.
+  matrix. A local macOS result is not Linux or Windows evidence. CI is configured to run this
+  procedure on Ubuntu 24.04, macOS 15, and Windows Server 2025 across all four versions and retain
+  logs/artifacts for 14 days, including failures. Matrix failures do not cancel sibling jobs;
+  artifact names include the OS and Python version. Runner images remain supplied build inputs,
+  and workflow configuration is not evidence that any job passed.
   For pull requests, its source archive records the tested merge commit; compare its tree with
   the intended candidate tree. Archive retained evidence before GitHub's retention expires.
 - Validate the read-only artifact workflow on GitHub after its trusted base includes the command.

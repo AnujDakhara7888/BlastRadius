@@ -10,10 +10,12 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -23,22 +25,37 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Verify standalone source and sdist installs
-        shell: bash
+        shell: python
         run: |
-          RELEASE_WORK="$RUNNER_TEMP/blastradius-release"
-          mkdir -p "$RELEASE_WORK/source"
-          git rev-parse HEAD > "$RELEASE_WORK/commit.txt"
-          git show -s --format=%ct HEAD > "$RELEASE_WORK/epoch.txt"
-          git archive --format=tar HEAD > "$RELEASE_WORK/source.tar"
-          tar -xf "$RELEASE_WORK/source.tar" -C "$RELEASE_WORK/source"
-          python "$RELEASE_WORK/source/scripts/verify_release.py" \
-            --source-date-epoch "$(cat "$RELEASE_WORK/epoch.txt")" \
-            --output "$RELEASE_WORK/evidence"
+          import os
+          import subprocess
+          import sys
+          import tarfile
+          from pathlib import Path
+
+          work = Path(os.environ["RUNNER_TEMP"]) / "blastradius-release"
+          source = work / "source"
+          source.mkdir(parents=True, exist_ok=False)
+          for filename, args in (
+              ("commit.txt", ["rev-parse", "HEAD"]),
+              ("epoch.txt", ["show", "-s", "--format=%ct", "HEAD"]),
+              ("source.tar", ["archive", "--format=tar", "HEAD"]),
+          ):
+              with (work / filename).open("wb") as output:
+                  subprocess.run(["git", *args], stdout=output, check=True)
+          with tarfile.open(work / "source.tar") as archive:
+              archive.extractall(source, filter="data")
+          subprocess.run(
+              [sys.executable, str(source / "scripts/verify_release.py"),
+               "--source-date-epoch", (work / "epoch.txt").read_text().strip(),
+               "--output", str(work / "evidence")],
+              check=True,
+          )
       - name: Retain release verification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: release-python-${{ matrix.python-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: release-${{ matrix.os }}-python-${{ matrix.python-version }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/blastradius-release/commit.txt
             ${{ runner.temp }}/blastradius-release/epoch.txt
