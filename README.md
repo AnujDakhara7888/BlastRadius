@@ -171,6 +171,10 @@ entire suite. This is recorded as `execution.selected_full_suite=true`; empty se
 mean default discovery. Without fallback, an empty selected list stays empty and is inconclusive.
 Full-suite discovery always uses the archived head. Dirty working-tree code is not executed.
 
+Replay and mutation snapshots preserve the exact committed Git blob bytes, including stored
+line endings. Checkout EOL/encoding filters and `export-ignore`/`export-subst` attributes do not
+transform or omit execution inputs. Symlinks and submodules are rejected before execution.
+
 The deterministic seed defaults to 17; `--max-mutants` defaults to 100 (range 1–10000).
 `--timeout` defaults to 30 seconds per baseline or mutant suite (range 1–1800), not a total
 experiment deadline. Up to two baselines and two suite executions per sampled mutant may run.

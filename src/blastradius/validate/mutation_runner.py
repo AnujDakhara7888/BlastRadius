@@ -74,7 +74,8 @@ def _environment(home: Path) -> dict[str, str]:
 
 
 def _stop_process_group(process: subprocess.Popen[bytes]) -> None:
-    if os.name == "posix":
+    # mypy recognizes sys.platform guards for platform-specific APIs.
+    if sys.platform != "win32" and os.name == "posix":
         with suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
     elif process.poll() is None:

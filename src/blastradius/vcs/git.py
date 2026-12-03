@@ -58,10 +58,11 @@ def read_file(repo: Path, revision: str, path: str) -> str | None:
         ["git", "-C", str(repo), "show", f"{revision}:{path}"],
         check=False,
         capture_output=True,
-        text=True,
         timeout=30,
     )
-    return result.stdout if result.returncode == 0 else None
+    # Preserve source bytes (including CRLF) for mutation spans and hashes;
+    # subprocess text mode would normalize newlines and use the host locale.
+    return result.stdout.decode("utf-8") if result.returncode == 0 else None
 
 
 def diff_files(repo: Path, base: str, head: str) -> list[FileDiff]:

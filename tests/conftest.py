@@ -37,7 +37,7 @@ def repo_factory(tmp_path: Path) -> Callable[[dict[str, str]], Path]:
         for name, content in files.items():
             path = repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "-q", "-m", "base")
         return repo
