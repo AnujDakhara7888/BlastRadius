@@ -214,7 +214,9 @@ def test_baseline_infrastructure_and_inconclusive_statuses_are_explicit(
 
     report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=1)
 
-    assert all(baseline.status == expected_status for baseline in report.baselines.values())
+    for name, baseline in report.baselines.items():
+        # Preserve status, elapsed time and worker output when a platform check fails.
+        assert baseline.status == expected_status, f"{name} baseline: {baseline!r}"
     for suite in (report.results[0].selected, report.results[0].full):
         assert suite.outcome == expected_outcome
         assert suite.execution is None
