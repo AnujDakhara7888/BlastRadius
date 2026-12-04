@@ -1,0 +1,74 @@
+# The PR base must contain github-artifacts; install only that trusted tool source.
+# Target PR code is read as Git objects and is never installed or executed.
+name: BlastRadius PR artifacts
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out trusted tool source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted-tool
+          persist-credentials: false
+      - name: Check out target objects without executing target code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - name: Install trusted tool only
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r trusted-tool/requirements-build.lock
+          python -m pip install --only-binary=:all: --require-hashes -r trusted-tool/requirements-dev.lock
+          python -m pip install --no-build-isolation --no-deps ./trusted-tool
+      - name: Analyze event commits
+        run: >-
+          blastradius github-artifacts --repo target --event "$GITHUB_EVENT_PATH"
+          --output "$RUNNER_TEMP/blastradius-artifacts"
+      - name: Verify artifact identities and hashes
+        shell: python
+        run: |
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          event_bytes = Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()
+          event = json.loads(event_bytes)
+          output = Path(os.environ["RUNNER_TEMP"]) / "blastradius-artifacts"
+          manifest = json.loads((output / "manifest.json").read_bytes())
+          report = json.loads((output / "analysis.json").read_bytes())
+          assert manifest["event_sha256"] == hashlib.sha256(event_bytes).hexdigest()
+          assert manifest["pull_request"] == {
+              "number": event["number"],
+              "repository": event["pull_request"]["base"]["repo"]["full_name"],
+          }
+          for side in ("base", "head"):
+              assert manifest[side] == report[side]
+              assert report[side]["sha"] == event["pull_request"][side]["sha"]
+          assert set(manifest["files"]) == {"analysis.json", "analysis.md", "analysis.html"}
+          for name, digest in manifest["files"].items():
+              assert hashlib.sha256((output / name).read_bytes()).hexdigest() == digest
+          assert report["cache_state"] == "base=disabled;head=disabled"
+          assert report["selection"]["fallback"] == "full_suite"
+          print(json.dumps(manifest, sort_keys=True))
+      - name: Retain reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: blastradius-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/blastradius-artifacts/
+          if-no-files-found: error
+          retention-days: 14

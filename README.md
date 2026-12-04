@@ -270,20 +270,22 @@ Known-test counts are not actual full-suite discovery. Exit status 0 means artif
 not that the PR is safe or its tests passed. A failed write may leave a partial directory; retain
 it and retry into a new directory. An event hash binds the input; it does not authenticate it.
 
-The [workflow example](examples/github-artifacts.yml) analyzes this repository with `contents:
-read`, a separate trusted-base tool install, a target checkout containing the merge parents, and
-artifact upload. Target PR code is never installed or executed. Copy it into `.github/workflows/`
-only after the trusted base contains this command; it is an example, not an enabled or hosted-
-verified workflow. The current v0.1.0 release lacks this command. Keep the tool install separate
-when adapting it to other target repositories. This integration publishes artifacts only, with
-no comments, check-run updates, or write token permissions.
+The [PR artifact workflow](.github/workflows/github-artifacts.yml) analyzes this repository with
+`contents: read`, a separate trusted-base tool install, a target checkout containing the merge
+parents, and artifact upload. It independently checks event/revision identities and report hashes
+before upload. Target PR code is never installed or executed. The PR's exact base must already
+contain this command; the stacked implementation branches satisfy that dependency. Deliver those
+dependencies before targeting a base that lacks it. The current v0.1.0 release lacks this command.
+Use the [workflow example](examples/github-artifacts.yml) when adapting it to other repositories,
+keeping the tool install separate. This integration publishes artifacts only, with no comments,
+check-run updates, or write token permissions.
 
 GitHub's [pull-request event documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
 explains why `GITHUB_SHA` is a merge commit rather than the PR head. The example uses GitHub's
 [permission settings](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)
 and [artifact action](https://github.com/actions/upload-artifact). Action revisions are pinned;
-review pins before adopting the example. Hosted artifact upload and fresh-install reproduction
-remain release gates; local artifact generation alone does not establish them.
+review pins before adopting the example. Retain and audit hosted artifact evidence for the intended
+checkpoint alongside fresh-install reproduction; workflow configuration alone establishes neither.
 
 ## Implemented scope
 
