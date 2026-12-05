@@ -11,16 +11,41 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install -e '.[dev]'
-      - run: ruff format --check .
-      - run: ruff check .
-      - run: mypy src
-      - run: pytest
+      - name: Verify standalone source and sdist installs
+        shell: bash
+        run: |
+          RELEASE_WORK="$RUNNER_TEMP/blastradius-release"
+          mkdir -p "$RELEASE_WORK/source"
+          git rev-parse HEAD > "$RELEASE_WORK/commit.txt"
+          git show -s --format=%ct HEAD > "$RELEASE_WORK/epoch.txt"
+          git archive --format=tar HEAD > "$RELEASE_WORK/source.tar"
+          tar -xf "$RELEASE_WORK/source.tar" -C "$RELEASE_WORK/source"
+          python "$RELEASE_WORK/source/scripts/verify_release.py" \
+            --source-date-epoch "$(cat "$RELEASE_WORK/epoch.txt")" \
+            --output "$RELEASE_WORK/evidence"
+      - name: Retain release verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-python-${{ matrix.python-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/blastradius-release/commit.txt
+            ${{ runner.temp }}/blastradius-release/epoch.txt
+            ${{ runner.temp }}/blastradius-release/source.tar
+            ${{ runner.temp }}/blastradius-release/evidence/*.json
+            ${{ runner.temp }}/blastradius-release/evidence/*.log
+            ${{ runner.temp }}/blastradius-release/evidence/dist-*/*
+            ${{ runner.temp }}/blastradius-release/evidence/*-demo/*
+          if-no-files-found: error
+          retention-days: 14

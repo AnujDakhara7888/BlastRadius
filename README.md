@@ -15,10 +15,18 @@ BlastRadius supports CPython 3.11 through 3.14. From a clean environment:
 ```bash
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install -c requirements-dev.lock -e '.[dev]'
+python -m pip install --only-binary=:all: --require-hashes -r requirements-build.lock
+python -m pip install --only-binary=:all: --require-hashes -r requirements-dev.lock
+python -m pip install --no-build-isolation --no-deps -e .
 blastradius --version
 blastradius --help
 ```
+
+The locks pin the build tools and development/runtime dependencies, including transitive packages
+and distribution hashes. The editable install is for development. For regular wheel and sdist
+installs from an exact source archive, artifact hash comparison, and supported-version checks,
+follow the [release verification procedure](docs/releasing.md). Published v0.1.0 predates several
+commands documented here; install the intended source checkpoint until a new release is verified.
 
 The target repository must collect coverage in its own compatible Python environment. Installing
 BlastRadius there adds `coverage`; its test environment must also provide `pytest` and `pytest-cov`.
