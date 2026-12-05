@@ -10,6 +10,7 @@ import platform
 import subprocess
 import sys
 import tarfile
+import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -120,6 +121,9 @@ class Verification:
         return destination
 
     def installed_checks(self, name: str, source: Path, wheel: Path) -> None:
+        expected_version = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))[
+            "project"
+        ]["version"]
         python = self.environment(name)
         # Pin the installer before installing all hashed development/runtime dependencies.
         self.install_lock(f"{name}-build-lock", python, source / "requirements-build.lock")
@@ -136,17 +140,34 @@ class Verification:
             [
                 str(python),
                 "-c",
-                "import blastradius, pathlib, sys; "
+                "import blastradius, importlib.metadata, pathlib, sys; "
                 "p = pathlib.Path(blastradius.__file__).resolve(); "
                 "assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()), p; "
+                "assert importlib.metadata.version('blastradius') == "
+                "blastradius.__version__ == sys.argv[1]; "
                 "print(p); print(blastradius.__version__)",
+                expected_version,
+            ],
+            self.output,
+        )
+        console = python.parent / ("blastradius.exe" if os.name == "nt" else "blastradius")
+        self.run(
+            f"{name}-version",
+            [
+                str(python),
+                "-c",
+                "import subprocess, sys; "
+                "actual = subprocess.check_output([sys.argv[1], '--version'], text=True).strip(); "
+                "assert actual == 'blastradius ' + sys.argv[2], actual; print(actual)",
+                str(console),
+                expected_version,
             ],
             self.output,
         )
         for check, arguments in (
             ("ruff-format", ["ruff", "format", "--check", "."]),
             ("ruff-check", ["ruff", "check", "."]),
-            ("mypy", ["mypy", "src"]),
+            ("mypy", ["mypy", "--strict", "src"]),
             ("pytest", ["pytest"]),
         ):
             self.run(f"{name}-{check}", [str(python), "-m", *arguments], source)

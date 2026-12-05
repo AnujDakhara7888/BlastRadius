@@ -27,6 +27,8 @@ and distribution hashes. The editable install is for development. For regular wh
 installs from an exact source archive, artifact hash comparison, and supported-version checks,
 follow the [release verification procedure](docs/releasing.md). Published v0.1.0 predates several
 commands documented here; install the intended source checkpoint until a new release is verified.
+The source candidate is `0.2.0rc1`, an unpublished prerelease. See the
+[candidate notes](docs/release-notes.md) for its scope and remaining acceptance gates.
 
 The target repository must collect coverage in its own compatible Python environment. Installing
 BlastRadius there adds `coverage`; its test environment must also provide `pytest` and `pytest-cov`.
@@ -313,9 +315,10 @@ checkpoint alongside fresh-install reproduction; workflow configuration alone es
   obligations are uncovered, but “conservative” does not mean formally safe.
 - Runtime tracing uses `sys.setprofile` in-process for this baseline. It records scoped call edges and
   counts, not arguments, and makes no low-overhead claim.
-- Replay, persistent caching, bounded mutation, escaped HTML, and local GitHub PR artifacts were
-  added after v0.1.0. Representative benchmark campaigns, hosted artifact-workflow validation,
-  fresh-install reproduction, and final release gates remain incomplete.
+- Replay, persistent caching, bounded mutation, escaped HTML, and GitHub PR artifacts were added
+  after v0.1.0. Earlier implementation checkpoints have retained hosted artifact and standalone
+  install evidence; every new release candidate needs its own exact-checkpoint verification.
+  Representative benchmark claims and final release acceptance remain incomplete.
 - Mutation runs use the current interpreter's dependencies with pytest plugin autoload
   disabled. Each suite must pass on the immutable clean head before its mutants execute, with the
   same timeout and environment policy. A kill requires pytest test-phase failure; collection errors
