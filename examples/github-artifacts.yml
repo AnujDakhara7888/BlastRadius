@@ -1,5 +1,5 @@
 # Copy to .github/workflows/ only after the trusted base contains github-artifacts.
-# This example analyzes BlastRadius itself; it installs only the trusted base tool.
+# Target PR code is read as Git objects and is never installed or executed.
 name: BlastRadius PR artifacts
 
 on:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   analysis:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Check out trusted tool source
@@ -38,6 +38,33 @@ jobs:
         run: >-
           blastradius github-artifacts --repo target --event "$GITHUB_EVENT_PATH"
           --output "$RUNNER_TEMP/blastradius-artifacts"
+      - name: Verify artifact identities and hashes
+        shell: python
+        run: |
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          event_bytes = Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()
+          event = json.loads(event_bytes)
+          output = Path(os.environ["RUNNER_TEMP"]) / "blastradius-artifacts"
+          manifest = json.loads((output / "manifest.json").read_bytes())
+          report = json.loads((output / "analysis.json").read_bytes())
+          assert manifest["event_sha256"] == hashlib.sha256(event_bytes).hexdigest()
+          assert manifest["pull_request"] == {
+              "number": event["number"],
+              "repository": event["pull_request"]["base"]["repo"]["full_name"],
+          }
+          for side in ("base", "head"):
+              assert manifest[side] == report[side]
+              assert report[side]["sha"] == event["pull_request"][side]["sha"]
+          assert set(manifest["files"]) == {"analysis.json", "analysis.md", "analysis.html"}
+          for name, digest in manifest["files"].items():
+              assert hashlib.sha256((output / name).read_bytes()).hexdigest() == digest
+          assert report["cache_state"] == "base=disabled;head=disabled"
+          assert report["selection"]["fallback"] == "full_suite"
+          print(json.dumps(manifest, sort_keys=True))
       - name: Retain reports
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

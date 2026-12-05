@@ -94,8 +94,13 @@ and pilot checkouts do not belong in commits. As of this implementation, the rem
   retain separately observed local arm64 results with their exact source identities.
   For pull requests, its source archive records the tested merge commit; compare its tree with
   the intended candidate tree. Archive retained evidence before GitHub's retention expires.
-- Validate the read-only artifact workflow on GitHub after its trusted base includes the command.
-  `examples/github-artifacts.yml` remains disabled until that dependency is satisfied.
+- Validate the read-only artifact workflow on GitHub with a trusted base that includes the command.
+  `.github/workflows/github-artifacts.yml` installs the exact event base in a separate checkout,
+  reads target Git objects without executing target code, verifies event/report identities and
+  hashes, and uploads reports with read-only permissions. Stacked feature bases already contain
+  the command; deliver those dependencies before targeting a base that lacks it. Retain the actual
+  hosted attempt and compare downloaded report hashes and base/head trees with the event pins.
+  `examples/github-artifacts.yml` is the portable template; configuration alone is not acceptance.
 - Review bounded pinned pilot evidence, including failures and exclusions. Two accepted external
   attempts (one fallback-only and one with timeout exclusions) and tiny synthetic fixtures do not
   support a general speedup, safety, whole-project score, or representative-benchmark claim.
