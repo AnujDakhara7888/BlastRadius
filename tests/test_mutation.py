@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -26,7 +28,10 @@ def _changed_repo(
     repo = repo_factory({"logic.py": source})
     base = git(repo, "rev-parse", "HEAD")
     path = repo / "logic.py"
-    path.write_text(source.replace("value > 1", "value >= 1").replace("value + 1", "value + 2"))
+    path.write_text(
+        source.replace("value > 1", "value >= 1").replace("value + 1", "value + 2"),
+        encoding="utf-8",
+    )
     git(repo, "add", "logic.py")
     git(repo, "commit", "-q", "-m", "change boundaries")
     return repo, base, git(repo, "rev-parse", "HEAD")
@@ -39,7 +44,7 @@ def test_mutants_are_deterministic_valid_and_restricted_to_changed_lines(
 
     first = generate_mutants(repo, base, head, seed=17)
     second = generate_mutants(repo, base, head, seed=17)
-    source = (repo / "logic.py").read_text()
+    source = (repo / "logic.py").read_text(encoding="utf-8")
 
     assert first == second
     assert first.mutants
@@ -94,15 +99,21 @@ def calculate(value):
     repo = repo_factory({"logic.py": source})
     base = git(repo, "rev-parse", "HEAD")
     path = repo / "logic.py"
-    path.write_text(source.replace("value + (", "value - ("))
+    head_source = source.replace("value + (", "value - (")
+    path.write_text(head_source, encoding="utf-8")
     git(repo, "add", "logic.py")
     git(repo, "commit", "-q", "-m", "change operator")
     head = git(repo, "rev-parse", "HEAD")
 
     report = generate_mutants(repo, base, head)
     binary = next(mutant for mutant in report.mutants if mutant.operator.startswith("binary:"))
-    mutated = apply_mutant(path.read_text(), binary)
+    committed = subprocess.check_output(["git", "-C", str(repo), "show", f"{head}:logic.py"])
+    assert committed == head_source.encode("utf-8")
+    assert binary.source_hash == hashlib.sha256(committed).hexdigest()
+    mutated = apply_mutant(path.read_text(encoding="utf-8"), binary)
 
+    assert 'label = "é"' in mutated
+    assert binary.mutated_source_hash == hashlib.sha256(mutated.encode("utf-8")).hexdigest()
     assert "value + (  # + is mentioned here" in mutated
     compile(mutated, "logic.py", "exec")
 
@@ -123,7 +134,7 @@ def test_multi_token_comparison_preserves_validity_with_noncanonical_spacing(
     repo = repo_factory({"logic.py": "def present(value):\n    return value is not None\n"})
     base = git(repo, "rev-parse", "HEAD")
     path = repo / "logic.py"
-    path.write_text("def present(value):\n    return value is  not None\n")
+    path.write_text("def present(value):\n    return value is  not None\n", encoding="utf-8")
     git(repo, "add", "logic.py")
     git(repo, "commit", "-q", "-m", "reformat comparison")
 
@@ -131,7 +142,7 @@ def test_multi_token_comparison_preserves_validity_with_noncanonical_spacing(
     comparison = next(
         mutant for mutant in report.mutants if mutant.operator == "compare:is not->is"
     )
-    mutated = apply_mutant(path.read_text(), comparison)
+    mutated = apply_mutant(path.read_text(encoding="utf-8"), comparison)
 
     assert "value is None" in mutated
     compile(mutated, "logic.py", "exec")
@@ -148,7 +159,7 @@ def test_syntax_rejections_are_counted_before_sampling(
     )
     repo = repo_factory({"logic.py": source})
     base = git(repo, "rev-parse", "HEAD")
-    (repo / "logic.py").write_text(source.replace("2: right", "1: right"))
+    (repo / "logic.py").write_text(source.replace("2: right", "1: right"), encoding="utf-8")
     git(repo, "add", "logic.py")
     git(repo, "commit", "-q", "-m", "change mapping key")
 

@@ -12,7 +12,9 @@ from blastradius.models import AnalysisReport, to_primitive
 
 def write_json(report: AnalysisReport, output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(to_primitive(report), indent=2, sort_keys=True) + "\n")
+    output.write_text(
+        json.dumps(to_primitive(report), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 def _escape(value: str) -> str:
@@ -108,4 +110,4 @@ def write_markdown(report: AnalysisReport, output: Path) -> None:
         ]
     )
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n".join(lines))
+    output.write_text("\n".join(lines), encoding="utf-8")

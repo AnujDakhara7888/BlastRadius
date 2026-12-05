@@ -12,6 +12,7 @@ from conftest import git
 
 from blastradius.errors import BlastRadiusError
 from blastradius.models import MutantGenerationReport, MutationOutcome, SuiteStatus
+from blastradius.validate import mutation_runner
 from blastradius.validate.mutate import generate_mutants
 from blastradius.validate.mutation_runner import run_mutants, write_mutation_execution_report
 
@@ -123,6 +124,34 @@ def test_failing_clean_head_is_not_a_mutant_kill(
     assert report.summary.comparison.excluded == 1
 
 
+@pytest.mark.parametrize("attributes", ["text eol=crlf", "-text"])
+def test_mutation_executes_exact_git_source_with_crlf_policies(
+    repo_factory: Callable[[dict[str, str]], Path], attributes: str
+) -> None:
+    repo = repo_factory(
+        {
+            ".gitattributes": f"logic.py {attributes}\n",
+            "logic.py": "def calculate(value):\n    return value + 1\n",
+            "tests/test_logic.py": (
+                "from logic import calculate\ndef test_exact():\n    assert calculate(1) == 3\n"
+            ),
+        }
+    )
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "config", "core.autocrlf", "true")
+    (repo / "logic.py").write_bytes(b"def calculate(value):\r\n    return value + 2\r\n")
+    git(repo, "add", "logic.py")
+    git(repo, "commit", "-q", "-m", "change calculation with CRLF checkout")
+    generation = generate_mutants(repo, base, "HEAD", max_mutants=1)
+
+    report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=5)
+
+    assert len(report.results) == 1
+    assert all(b.status == SuiteStatus.PASSED for b in report.baselines.values())
+    assert report.results[0].selected.outcome == MutationOutcome.KILLED
+    assert report.results[0].full.outcome == MutationOutcome.KILLED
+
+
 def test_empty_selection_does_not_accidentally_run_full_suite(
     repo_factory: Callable[[dict[str, str]], Path],
 ) -> None:
@@ -146,33 +175,38 @@ def test_empty_selection_does_not_accidentally_run_full_suite(
 
 
 @pytest.mark.parametrize(
-    ("tests", "expected_status", "expected_outcome"),
+    ("tests", "expected_status", "expected_outcome", "timeout_seconds"),
     [
-        ("", SuiteStatus.NO_TESTS, MutationOutcome.INCONCLUSIVE),
+        ("", SuiteStatus.NO_TESTS, MutationOutcome.INCONCLUSIVE, 10),
         (
             "import missing_dependency\n",
             SuiteStatus.INFRASTRUCTURE_ERROR,
             MutationOutcome.INFRASTRUCTURE_ERROR,
+            10,
         ),
         (
             "import pytest\n@pytest.mark.skip\ndef test_skipped():\n    pass\n",
             SuiteStatus.NO_TESTS,
             MutationOutcome.INCONCLUSIVE,
+            10,
         ),
         (
             "import time\ndef test_hangs():\n    time.sleep(60)\n",
             SuiteStatus.TIMEOUT,
             MutationOutcome.INCONCLUSIVE,
+            1,
         ),
         (
             "import os\ndef test_exits():\n    os._exit(0)\n",
             SuiteStatus.INFRASTRUCTURE_ERROR,
             MutationOutcome.INFRASTRUCTURE_ERROR,
+            10,
         ),
         (
             "def test_noisy():\n    print('x' * 1100000)\n",
             SuiteStatus.OUTPUT_LIMIT,
             MutationOutcome.INCONCLUSIVE,
+            10,
         ),
     ],
 )
@@ -181,15 +215,61 @@ def test_baseline_infrastructure_and_inconclusive_statuses_are_explicit(
     tests: str,
     expected_status: SuiteStatus,
     expected_outcome: MutationOutcome,
+    timeout_seconds: int,
 ) -> None:
     repo, generation = _experiment(repo_factory, tests)
 
-    report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=1)
+    # Classification fixtures must reach pytest before the deadline. Hosted macOS 3.14
+    # recorded a noisy worker timing out at 1128 ms with no output under the old 1s
+    # budget. Keep the deliberate hang at 1s; production limits remain unchanged.
+    report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=timeout_seconds)
 
-    assert all(baseline.status == expected_status for baseline in report.baselines.values())
+    for name, baseline in report.baselines.items():
+        # Preserve status, elapsed time and worker output when a platform check fails.
+        assert baseline.status == expected_status, f"{name} baseline: {baseline!r}"
     for suite in (report.results[0].selected, report.results[0].full):
         assert suite.outcome == expected_outcome
         assert suite.execution is None
+
+
+@pytest.mark.parametrize("output", ["none", "at-limit", "stdout", "stderr", "combined"])
+def test_worker_limits_without_interpreter_startup_race(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, output: str
+) -> None:
+    limit = mutation_runner.MAX_OUTPUT_BYTES
+    stdout = b"x" * (limit if output in {"at-limit", "combined"} else 0)
+    stderr = b"y" * (limit + 1 if output == "stderr" else 0)
+    if output == "stdout":
+        stdout = b"x" * (limit + 1)
+    if output == "combined":
+        stderr = b"y"
+    process = object()
+    stopped = []
+
+    def launch(*args: object, **kwargs: object) -> object:
+        (tmp_path / "stdout.txt").write_bytes(stdout)
+        (tmp_path / "stderr.txt").write_bytes(stderr)
+        return process
+
+    # Both limits are due at the first poll. Available excess output takes priority;
+    # without output the same deadline must yield a timeout, never a test failure.
+    ticks = iter([0.0, 2.0, 2.0])
+    monkeypatch.setattr(mutation_runner.time, "perf_counter", lambda: next(ticks))
+    monkeypatch.setattr(mutation_runner.subprocess, "Popen", launch)
+    monkeypatch.setattr(mutation_runner, "_stop_process_group", stopped.append)
+
+    execution = mutation_runner._observe(tmp_path, tmp_path, [], timeout_seconds=1)
+
+    assert stopped == [process]
+    assert execution.status == (
+        SuiteStatus.TIMEOUT if output in {"none", "at-limit"} else SuiteStatus.OUTPUT_LIMIT
+    )
+    assert execution.exit_code is None
+    assert execution.collected == execution.passed == execution.failed == 0
+    assert execution.duration_ms == 2000
+    assert execution.stdout == stdout[:limit].decode()
+    assert execution.stderr == stderr[: limit - min(len(stdout), limit)].decode()
+    assert len(execution.stdout) + len(execution.stderr) <= limit
 
 
 def test_mutant_timeouts_are_not_counted_as_kills(

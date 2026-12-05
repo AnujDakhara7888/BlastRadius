@@ -203,6 +203,7 @@ class Verification:
                 name.startswith(("src/", "tests/", "examples/", "scripts/", "docs/"))
                 or name
                 in {
+                    ".gitattributes",
                     "README.md",
                     "pyproject.toml",
                     "requirements-dev.lock",

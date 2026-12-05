@@ -4,6 +4,7 @@ from dataclasses import replace
 from html.parser import HTMLParser
 from pathlib import Path
 
+import pytest
 from test_analysis import BASE_SOURCE, make_change
 
 from blastradius.impact.analyze import analyze
@@ -27,6 +28,32 @@ def test_reports_are_deterministic_and_explain_limitations(
     assert first.read_text() == second.read_text()
     assert "not a failure probability" in markdown.read_text()
     assert "does not prove" in markdown.read_text()
+
+
+def test_markdown_is_utf8_with_a_legacy_default_encoding(
+    repo_factory: Callable[[dict[str, str]], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = repo_factory({"pkg.py": BASE_SOURCE})
+    base, head = make_change(repo)
+    report = analyze(repo, base, head, None, None, "conservative")
+    report.warnings.append("Unicode evidence: \u2192 \u6e2c\u8a66")
+    original = Path.write_text
+
+    def legacy_write(
+        self: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        return original(self, data, encoding=encoding or "cp1252", errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", legacy_write)
+    output = tmp_path / "report.md"
+    write_markdown(report, output)
+    assert "Unicode evidence: \u2192 \u6e2c\u8a66" in output.read_bytes().decode("utf-8")
 
 
 def test_html_keeps_hostile_report_text_inert_and_retains_complete_data(

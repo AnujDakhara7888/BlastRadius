@@ -26,6 +26,9 @@ python3.11 "$RELEASE_WORK/source/scripts/verify_release.py" \
 Repeat the last command with `python3.12`, `python3.13`, and `python3.14`, each with a new output
 directory. Keep the source archive, SHA, epoch, interpreter/platform identities and all evidence
 directories, including failed attempts. Exit 0 and `summary.json.status=passed` are both required.
+Repository text uses explicit LF endings in `.gitattributes` so `core.autocrlf` cannot change
+archived source bytes across release platforms. The sdist retains that file and its archive
+regression checks. Compare raw source hashes; normalized equality alone is not exact reproduction.
 A failed or interrupted directory must never be reused; retain it and use a new directory after
 diagnosis. An interrupted command may retain an `incomplete` step even when the top-level summary
 records failure. Abrupt process termination can leave the entire summary `incomplete`.
@@ -81,8 +84,14 @@ and pilot checkouts do not belong in commits. As of this implementation, the rem
 - Review and deliver the draft mutation/benchmark/artifact stack with observed green required
   checks at every merged head. A child branch's green CI does not merge its ancestors.
 - Run this exact-checkpoint standalone procedure across CPython 3.11-3.14 and the release OS
-  matrix. A local macOS result is not Linux or Windows evidence. CI now runs this procedure on
-  Ubuntu across all four versions and retains logs/artifacts for 14 days, including failures.
+  matrix. A local macOS result is not Linux or Windows evidence. CI is configured to run this
+  procedure on Ubuntu 24.04, macOS 15 Intel, and Windows Server 2025 across all four versions and
+  retain logs/artifacts for 14 days, including failures. Matrix failures do not cancel sibling jobs;
+  artifact names include the OS and Python version. Runner images remain supplied build inputs,
+  and workflow configuration is not evidence that any job passed.
+  The macOS job uses GitHub's standard `macos-15-intel` runner after arm64 jobs could not acquire
+  runners due to capacity constraints. A passing Intel job does not establish arm64 support;
+  retain separately observed local arm64 results with their exact source identities.
   For pull requests, its source archive records the tested merge commit; compare its tree with
   the intended candidate tree. Archive retained evidence before GitHub's retention expires.
 - Validate the read-only artifact workflow on GitHub after its trusted base includes the command.

@@ -4,11 +4,37 @@ import json
 import runpy
 import subprocess
 import sys
+import tarfile
+from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from conftest import git
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/verify_release.py"
+
+
+@pytest.mark.parametrize("autocrlf", ["true", "false", "input"])
+def test_release_archive_preserves_committed_text_bytes(
+    repo_factory: Callable[[dict[str, str]], Path], autocrlf: str
+) -> None:
+    attributes = SCRIPT.parents[1] / ".gitattributes"
+    repo = repo_factory(
+        {
+            ".gitattributes": attributes.read_text(),
+            "README.md": "# Release\n\nUnicode: caf\u00e9\n",
+            "logic.py": "def calculate():\n    return 1\n",
+        }
+    )
+    git(repo, "config", "core.autocrlf", autocrlf)
+    archive = subprocess.check_output(["git", "-C", str(repo), "archive", "--format=tar", "HEAD"])
+    with tarfile.open(fileobj=BytesIO(archive)) as bundle:
+        for name in (".gitattributes", "README.md", "logic.py"):
+            expected = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{name}"])
+            stream = bundle.extractfile(name)
+            assert stream is not None
+            assert stream.read() == expected
 
 
 def test_failed_release_step_retains_command_log_and_exit(tmp_path: Path) -> None:
