@@ -25,10 +25,15 @@ blastradius --help
 The locks pin the build tools and development/runtime dependencies, including transitive packages
 and distribution hashes. The editable install is for development. For regular wheel and sdist
 installs from an exact source archive, artifact hash comparison, and supported-version checks,
-follow the [release verification procedure](docs/releasing.md). Published v0.1.0 predates several
+follow the [release verification procedure](docs/releasing.md). The `v0.1.0` Git tag predates several
 commands documented here; install the intended source checkpoint until a new release is verified.
 The source candidate is `0.2.0rc1`, an unpublished prerelease. See the
 [candidate notes](docs/release-notes.md) for its scope and remaining acceptance gates.
+
+The [PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) belongs to an unrelated
+Terraform visualization project. Install this repository's source or a verified local wheel using
+an explicit path; an index install by name selects that other project. This tool has no verified
+PyPI publication. The `v0.1.0` tag records a source checkpoint in this repository.
 
 The target repository must collect coverage in its own compatible Python environment. Installing
 BlastRadius there adds `coverage`; its test environment must also provide `pytest` and `pytest-cov`.
@@ -277,7 +282,7 @@ The [PR artifact workflow](.github/workflows/github-artifacts.yml) analyzes this
 parents, and artifact upload. It independently checks event/revision identities and report hashes
 before upload. Target PR code is never installed or executed. The PR's exact base must already
 contain this command; the stacked implementation branches satisfy that dependency. Deliver those
-dependencies before targeting a base that lacks it. The current v0.1.0 release lacks this command.
+dependencies before targeting a base that lacks it. The `v0.1.0` source tag lacks this command.
 Use the [workflow example](examples/github-artifacts.yml) when adapting it to other repositories,
 keeping the tool install separate. This integration publishes artifacts only, with no comments,
 check-run updates, or write token permissions.

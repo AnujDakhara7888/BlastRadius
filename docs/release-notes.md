@@ -1,8 +1,13 @@
 # 0.2.0rc1 candidate
 
 Prepared December 5, 2026. This is an unpublished prerelease candidate for the December 25 target,
-not a published release or a declaration that final acceptance is complete. Published v0.1.0
-remains unchanged.
+not a published release or a declaration that final acceptance is complete. The existing `v0.1.0`
+Git tag remains unchanged.
+
+Install this repository's source or a verified wheel by explicit path. The
+[PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) is an unrelated Terraform project;
+this tool has no verified PyPI publication. Git tags and GitHub release assets are separate from
+package-index publication.
 
 ## Changes since v0.1.0
 

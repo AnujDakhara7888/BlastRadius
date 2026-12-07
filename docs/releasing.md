@@ -1,11 +1,17 @@
 # Release verification and remaining gates
 
 The December 25, 2026 release is a target. The current source is a research prototype, and the
-published v0.1.0 does not include all current commands. Do not retag or overwrite that release.
+`v0.1.0` Git tag does not include all current commands. Do not retag or overwrite that checkpoint.
 The source candidate is `0.2.0rc1`, an unpublished prerelease. Keep `pyproject.toml` and
 `src/blastradius/__init__.py` consistent. The final version requires its own exact-checkpoint
 verification after candidate acceptance. This procedure builds locally and never publishes,
 tags, pushes, merges, or changes GitHub settings.
+
+The [PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) belongs to an unrelated
+Terraform visualization project. This tool has no verified PyPI publication. Use this repository's
+source or a verified wheel by explicit path. A GitHub release can carry the reviewed source,
+wheel, checksums and reproduction evidence after acceptance. A package-index release requires a
+separate distribution-name and publishing-ownership decision; do not upload to the occupied name.
 
 ## Reproduce an exact checkpoint
 
