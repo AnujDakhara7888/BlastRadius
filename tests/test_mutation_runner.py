@@ -284,18 +284,29 @@ def test_mutant_timeouts_are_not_counted_as_kills(
         operator="compare:==->!=",
     )
 
-    report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=1)
+    # The integration deadline includes interpreter startup and pytest collection, including
+    # for the clean baselines. Give those stages room on hosted runners; the mutant loops
+    # forever, so both executions must still reach the actual configured deadline.
+    # The worker-limit test above separately checks the exact 1s deadline without startup.
+    timeout_seconds = 10
+    report = run_mutants(repo, generation, ["tests/test_logic.py"], timeout_seconds=timeout_seconds)
 
-    assert all(baseline.status == SuiteStatus.PASSED for baseline in report.baselines.values())
+    for name, baseline in report.baselines.items():
+        assert baseline.status == SuiteStatus.PASSED, f"{name} baseline: {baseline!r}"
     for suite in (report.results[0].selected, report.results[0].full):
-        assert suite.outcome == MutationOutcome.INCONCLUSIVE
+        assert suite.outcome == MutationOutcome.INCONCLUSIVE, repr(suite)
         assert suite.execution is not None
-        assert suite.execution.status == SuiteStatus.TIMEOUT
+        assert suite.execution.status == SuiteStatus.TIMEOUT, repr(suite.execution)
+        assert suite.execution.duration_ms >= timeout_seconds * 1000
     for summary in report.summary.suites.values():
         assert summary.eligible == summary.executed == 1
         assert summary.exclusions["inconclusive"] == 1
         assert summary.score_denominator == 0
         assert summary.kill_ratio is None
+    assert report.summary.comparison.comparable == 0
+    assert report.summary.comparison.excluded == 1
+    assert report.summary.comparison.full_kill_denominator == 0
+    assert report.summary.comparison.kill_retention_ratio is None
 
 
 def test_mutant_collection_errors_are_not_test_kills(

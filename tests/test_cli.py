@@ -1,4 +1,22 @@
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from blastradius import __version__
 from blastradius.cli import build_parser
+
+
+def test_cli_and_runtime_versions_match_project_metadata(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    expected = tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"]
+    assert __version__ == expected
+    with pytest.raises(SystemExit) as result:
+        build_parser().parse_args(["--version"])
+    assert result.value.code == 0
+    assert capsys.readouterr().out == f"blastradius {expected}\n"
 
 
 def test_help_exposes_only_implemented_top_level_commands() -> None:
