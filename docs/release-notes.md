@@ -1,8 +1,8 @@
-# 0.2.0rc1 candidate
+# 0.2.0 release checkpoint
 
-Prepared December 5, 2026. This is an unpublished prerelease candidate for the December 25 target,
-not a published release or a declaration that final acceptance is complete. The existing `v0.1.0`
-Git tag remains unchanged.
+Prepared December 13, 2026 after delivery of candidate `0.2.0rc1` in PR #16. This final-version
+source checkpoint is pending its own acceptance checks and publication for the December 25 target.
+The existing `v0.1.0` Git tag remains unchanged.
 
 Install this repository's source or a verified wheel by explicit path. The
 [PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) is an unrelated Terraform project;
@@ -25,11 +25,11 @@ package-index publication.
 
 ## Evidence and acceptance
 
-The implementation stack through PR #15 is merged. Earlier checkpoints have successful hosted
-install matrix and PR artifact evidence, retained with failed attempts in the local operational
+The implementation stack through candidate PR #16 is merged. Earlier checkpoints have successful
+hosted install matrix and PR artifact evidence, retained with failed attempts in the local operational
 ledger. Those results belong to their exact source trees. Run the
-[standalone verification procedure](releasing.md) and audit the hosted artifacts again for this
-candidate and for any final version. Installed distribution metadata, runtime `__version__`, and
+[standalone verification procedure](releasing.md) and audit the hosted artifacts for this
+exact final-version checkpoint. Installed distribution metadata, runtime `__version__`, and
 the console script's `--version` must all agree with the source project version.
 
 Historical external pilots comprise four attempted and two accepted bounded campaigns. One
@@ -37,7 +37,7 @@ accepted campaign used full-suite fallback; the other excluded one timed-out mut
 synthetic campaigns and these pilots support no representative speedup, safety, equivalence or
 whole-project mutation-score claim. Raw failure evidence and exclusions remain part of acceptance.
 
-Final acceptance still requires candidate source/distribution/hash review, the complete supported
-install matrix, hosted artifact validation, CLI/documentation review, and a separately verified
-final version. Record repository rule/review/CI state before delivery. No tag or package publication
-is created by the verification procedure.
+Final acceptance still requires exact-checkpoint source/distribution/hash review, the complete
+supported install matrix, hosted artifact validation, and CLI/documentation review. Record repository
+rule/review/CI state before delivery. No tag or package publication is created by the verification
+procedure.
