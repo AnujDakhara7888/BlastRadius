@@ -1,10 +1,17 @@
 # Release verification and remaining gates
 
 The December 25, 2026 release is a target. The current source is a research prototype, and the
-published v0.1.0 does not include all current commands. Do not retag or overwrite that release.
-Choose a new version only after the release gates pass; keep `pyproject.toml` and
-`src/blastradius/__init__.py` consistent. This procedure builds locally and never publishes,
+`v0.1.0` Git tag does not include all current commands. Do not retag or overwrite that checkpoint.
+The source candidate is `0.2.0rc1`, an unpublished prerelease. Keep `pyproject.toml` and
+`src/blastradius/__init__.py` consistent. The final version requires its own exact-checkpoint
+verification after candidate acceptance. This procedure builds locally and never publishes,
 tags, pushes, merges, or changes GitHub settings.
+
+The [PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) belongs to an unrelated
+Terraform visualization project. This tool has no verified PyPI publication. Use this repository's
+source or a verified wheel by explicit path. A GitHub release can carry the reviewed source,
+wheel, checksums and reproduction evidence after acceptance. A package-index release requires a
+separate distribution-name and publishing-ownership decision; do not upload to the occupied name.
 
 ## Reproduce an exact checkpoint
 
@@ -40,7 +47,9 @@ tests, examples, documentation, locks and the verifier survive the sdist boundar
 the sdist's rebuilt wheel to match. Separate environments install the original and rebuilt
 wheels without resolving extra dependencies. Each environment runs `pip check`, records its
 freeze and installed import path, runs the full Ruff format/check, strict mypy and pytest gates,
-checks CLI help, and executes the coverage/analysis/replay demo. Commands, working directories,
+requires distribution metadata and runtime versions to match the source project version, checks
+the installed console script's `--version` and CLI help, and executes the coverage/analysis/replay
+demo. Commands, working directories,
 UTC timestamps, return codes, source/artifact hashes, and raw logs remain under the output path.
 It stops on the first failing step. The demo creates only disposable fixture commits with real
 dates; it does not create project history or benchmark claims.
@@ -81,8 +90,9 @@ of the pinned version. Resolver output alone is not evidence that any platform i
 Keep the evidence ledger in `.local/progress.md`; generated logs, wheels, archives, environments
 and pilot checkouts do not belong in commits. As of this implementation, the remaining gates are:
 
-- Review and deliver the draft mutation/benchmark/artifact stack with observed green required
-  checks at every merged head. A child branch's green CI does not merge its ancestors.
+- The implementation stack through PR #15 has been delivered with observed green head checks.
+  Review and deliver subsequent candidates with their own local and hosted checks. A child
+  branch's green CI does not establish final-version acceptance.
 - Run this exact-checkpoint standalone procedure across CPython 3.11-3.14 and the release OS
   matrix. A local macOS result is not Linux or Windows evidence. CI is configured to run this
   procedure on Ubuntu 24.04, macOS 15 Intel, and Windows Server 2025 across all four versions and
@@ -104,7 +114,7 @@ and pilot checkouts do not belong in commits. As of this implementation, the rem
 - Review bounded pinned pilot evidence, including failures and exclusions. Two accepted external
   attempts (one fallback-only and one with timeout exclusions) and tiny synthetic fixtures do not
   support a general speedup, safety, whole-project score, or representative-benchmark claim.
-- Review CLI/docs against the final candidate version, choose a new release version, rerun all
+- Review CLI/docs against the candidate version, choose the final release version, rerun all
   checks on that candidate, and inspect the exact distribution contents/hashes for unintended files
   and credentials. Record required CI and approval state before any publish or merge action.
 
