@@ -2,10 +2,10 @@
 
 The December 25, 2026 release is a target. The current source is a research prototype, and the
 `v0.1.0` Git tag does not include all current commands. Do not retag or overwrite that checkpoint.
-The source candidate is `0.2.0rc1`, an unpublished prerelease. Keep `pyproject.toml` and
-`src/blastradius/__init__.py` consistent. The final version requires its own exact-checkpoint
-verification after candidate acceptance. This procedure builds locally and never publishes,
-tags, pushes, merges, or changes GitHub settings.
+The final-version source checkpoint is `0.2.0`, pending acceptance and publication. Keep
+`pyproject.toml` and `src/blastradius/__init__.py` consistent. Candidate `0.2.0rc1` was delivered
+in PR #16; its results do not replace exact-checkpoint verification of the final version. This
+procedure builds locally and never publishes, tags, pushes, merges, or changes GitHub settings.
 
 The [PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) belongs to an unrelated
 Terraform visualization project. This tool has no verified PyPI publication. Use this repository's
@@ -90,8 +90,8 @@ of the pinned version. Resolver output alone is not evidence that any platform i
 Keep the evidence ledger in `.local/progress.md`; generated logs, wheels, archives, environments
 and pilot checkouts do not belong in commits. As of this implementation, the remaining gates are:
 
-- The implementation stack through PR #15 has been delivered with observed green head checks.
-  Review and deliver subsequent candidates with their own local and hosted checks. A child
+- The implementation stack through candidate PR #16 has been delivered with observed green head
+  checks. Review and deliver subsequent candidates with their own local and hosted checks. A child
   branch's green CI does not establish final-version acceptance.
 - Run this exact-checkpoint standalone procedure across CPython 3.11-3.14 and the release OS
   matrix. A local macOS result is not Linux or Windows evidence. CI is configured to run this

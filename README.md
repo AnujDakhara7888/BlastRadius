@@ -27,8 +27,8 @@ and distribution hashes. The editable install is for development. For regular wh
 installs from an exact source archive, artifact hash comparison, and supported-version checks,
 follow the [release verification procedure](docs/releasing.md). The `v0.1.0` Git tag predates several
 commands documented here; install the intended source checkpoint until a new release is verified.
-The source candidate is `0.2.0rc1`, an unpublished prerelease. See the
-[candidate notes](docs/release-notes.md) for its scope and remaining acceptance gates.
+The final-version source checkpoint is `0.2.0`, pending release acceptance and publication. See
+the [release notes](docs/release-notes.md) for its scope and remaining acceptance gates.
 
 The [PyPI name `blastradius`](https://pypi.org/project/BlastRadius/) belongs to an unrelated
 Terraform visualization project. Install this repository's source or a verified local wheel using
